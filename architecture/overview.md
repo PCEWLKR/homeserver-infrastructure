@@ -1,6 +1,6 @@
 # Architecture Overview
 
-**Baseline verified:** 2026-10-01
+**Baseline verified:** 2026-10-01 · **Monitoring update:** 2026-12-16
 
 ## Purpose
 
@@ -20,7 +20,7 @@ flowchart TB
             PVEHOST["Standalone Proxmox VE<br/>Debian host"]
 
             subgraph LXCS["Unprivileged LXC guests"]
-                L102["102<br/>Prometheus PVE Exporter"]
+                L102["102<br/>Monitoring and alerting"]
                 L106["106<br/>qBittorrent"]
                 L108["108<br/>Radarr"]
                 L109["109<br/>Sonarr"]
@@ -89,14 +89,14 @@ The media host is a shared infrastructure dependency. It supplies three media-st
 
 The Proxmox host uses unprivileged LXCs for long-running, narrowly scoped services:
 
-- monitoring export through LXC 102
+- monitoring and alerting through LXC 102
 - qBittorrent through LXC 106
 - Radarr through LXC 108
 - Sonarr through LXC 109
 - Nginx Proxy Manager through LXC 111
 - SABnzbd through LXC 112
 
-Docker/containerd, Prometheus, Grafana, Node.js, and Python also appear within Proxmox-hosted LXC process trees, but I haven't mapped each process to a guest. I don't assign them to a specific LXC or treat them as separately identified services without that mapping.
+LXC 102 runs the monitoring stack with Docker Compose and a native PVE Exporter. The guest assignments of individual Node.js and Python processes remain unclear.
 
 The two known QEMU workloads use complete guest operating systems. VM 100 provides the game-server environment and has hosted Minecraft and Project Zomboid. VM 103 supported historical Windows Server and domain-controller experimentation but is inactive and outside the current service scope.
 
@@ -120,13 +120,7 @@ Timeshift has successfully restored the operating system and important Jellyfin 
 
 ## Monitoring
 
-Monitoring spans both physical hosts:
-
-- LXC 102 runs the Prometheus PVE Exporter.
-- Prometheus, Grafana, and `pve_exporter` run within the Proxmox-hosted LXC layer, but I haven't mapped their precise guest placement.
-- Prometheus Node Exporter runs directly on the Jellyfin host.
-
-These components provide host and Proxmox telemetry, but the complete scrape topology, dashboard ownership, alert routing, and retention design are not yet documented.
+Prometheus collects Proxmox telemetry through PVE Exporter and Ubuntu host metrics through Node Exporter. Grafana displays resource usage. Blackbox Exporter checks application availability, and Alertmanager sends firing and recovery notifications to Discord. See the [monitoring architecture](../monitoring/architecture.md).
 
 ## Major design decisions and tradeoffs
 
@@ -136,7 +130,7 @@ Virtualized services run primarily on Proxmox, while Jellyfin and bulk media sto
 
 ### Use unprivileged LXCs for service isolation
 
-Each known Proxmox service has a dedicated unprivileged LXC, creating separate service lifecycle and container privilege boundaries rather than a single shared host deployment. At least one LXC also runs nested Docker workloads, but I haven't identified which guest.
+Unprivileged LXCs separate workload lifecycles and privileges. Related monitoring services share LXC 102 rather than running in separate guests.
 
 ### Keep Proxmox standalone
 
@@ -161,6 +155,6 @@ I haven't mapped every relationship below, and I keep security-sensitive configu
 - Active Proxmox HA services do not imply a cluster; standalone operation is established.
 - Public web ingress and game forwarding are separate paths through the VPS and Tailscale; neither uses Nginx Proxy Manager. Exact routing and security policy remain private.
 - Exact firewall policy, DNS configuration, VLAN design, and application credentials are not documented.
-- Prometheus and Grafana are present, but I haven't mapped their LXC placement or full monitoring relationships.
+- Loss of Proxmox can disable monitoring and notifications along with the hosted workloads.
 - Media archive files are not currently backed up or replicated.
 - Current application configuration inside powered-off VM 100 has not been inspected.

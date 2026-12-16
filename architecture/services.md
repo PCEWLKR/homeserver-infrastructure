@@ -1,6 +1,6 @@
 # Service Placement
 
-**Baseline verified:** 2026-10-01
+**Baseline verified:** 2026-10-01 · **Monitoring update:** 2026-12-16
 
 This document maps known workloads to physical hosts and execution layers—native host services, LXC containers, QEMU VMs, and Docker workloads. I call out placements that I haven't mapped rather than infer them.
 
@@ -19,15 +19,13 @@ flowchart TB
             PVECORE["Proxmox VE host layer"]
 
             subgraph LXC["Unprivileged LXC layer"]
-                C102["LXC 102<br/>Prometheus PVE Exporter"]
+                C102["LXC 102<br/>Monitoring and alerting<br/>Compose + native PVE Exporter"]
                 C106["LXC 106<br/>qBittorrent"]
                 C108["LXC 108<br/>Radarr"]
                 C109["LXC 109<br/>Sonarr"]
                 C111["LXC 111<br/>Nginx Proxy Manager"]
                 NPMLOCAL["NPM-local target<br/>application unknown"]
                 C112["LXC 112<br/>SABnzbd"]
-                MON["Prometheus / Grafana processes<br/>exact guest not yet mapped"]
-                NESTED["Nested Docker/containerd<br/>exact guest not yet mapped"]
             end
 
             subgraph QEMU["QEMU VM layer"]
@@ -84,12 +82,12 @@ flowchart TB
     class C102,C106,C108,C109,C111,C112,SEERR container;
     class V100,V103 vm;
     class PVECORE,JELLY,NFS,NODE,TS,JBACKUP native;
-    class MON,NESTED,PROWLARR,BAZARR not_yet_mapped;
+    class PROWLARR,BAZARR not_yet_mapped;
     class WEB_CLIENTS,GAME_CLIENTS,PRIVATE_CLIENTS,VPS,VPN external;
     class TS_OVERLAY overlay;
 ```
 
-Prowlarr and Bazarr run through Docker, but detailed container metadata and exact process-to-container mappings are unavailable. Prometheus, Grafana, and nested Docker/containerd run within the Proxmox LXC layer; no specific LXC assignment is made.
+Prowlarr and Bazarr run through Docker, but detailed container metadata and exact process-to-container mappings are unavailable.
 
 ## Proxmox physical host
 
@@ -99,7 +97,7 @@ The Getorli GT100 runs Proxmox VE as a standalone virtualization host. Six activ
 
 | Guest | Workload | Layer | Baseline state | Architectural role |
 |---|---|---|---|---|
-| 102 | Prometheus PVE Exporter | Unprivileged LXC | Running | Exposes Proxmox telemetry to the monitoring system. |
+| 102 | Monitoring and alerting | Unprivileged LXC | Running | Collects telemetry, probes HTTP endpoints, and routes alerts. |
 | 106 | qBittorrent | Unprivileged LXC | Running | Uses Proton VPN and its forwarded port; tested to fail closed when the VPN path drops. Its administrative interface is intended to remain private. |
 | 108 | Radarr | Unprivileged LXC | Running | Media-automation workload; its administrative interface is intended to remain private. |
 | 109 | Sonarr | Unprivileged LXC | Running | Media-automation workload; its administrative interface is intended to remain private. |
@@ -110,11 +108,7 @@ The Jellyfin host provides three media NFS exports to Proxmox, but per-guest mou
 
 ### Proxmox-hosted processes not yet mapped to guests
 
-Prometheus, Grafana, `pve_exporter`, Docker/containerd, Nginx, Node.js, and Python processes appear in LXC workloads, but I haven't tied each process to a specific guest. Consequently:
-
-- LXC 102 is documented with its Prometheus PVE Exporter role; Prometheus and Grafana are not assigned to it without additional placement data.
-- nested Docker is documented as present somewhere in the LXC layer, not as a property of a named guest;
-- generic Nginx, Node.js, and Python processes are not treated as additional independently placed services.
+I haven't mapped individual Nginx, Node.js, and Python processes to specific guests. They aren't listed as additional services.
 
 ### QEMU virtual machines
 
@@ -135,7 +129,7 @@ The ASUS GL702VM combines native media-serving and storage services with a small
 |---|---|---|
 | Jellyfin | Native systemd service | Primary media-serving application and one of two services intentionally exposed through IONOS VPS Nginx over Tailscale. VPS Nginx reaches Jellyfin directly rather than through NPM. |
 | NFS server | Native host service | Supplies three media-storage mounts to the Proxmox host. Exact export definitions are intentionally not documented. |
-| Prometheus Node Exporter | Native systemd service | Provides host telemetry. Scrape target configuration and alert relationships are not documented. |
+| Prometheus Node Exporter | Native systemd service | Provides Ubuntu host metrics to Prometheus in LXC 102. |
 | Tailscale | Native host service | Connects the host to the overlay used by the IONOS VPS public ingress path. |
 | Docker Engine / containerd | Native runtime | Runs three container workloads, network namespaces, and related bridges. Detailed container metadata is unavailable. |
 | Timeshift | RSYNC-mode system snapshot mechanism | Configured for daily snapshots with retention of seven on a dedicated, separately mounted approximately 125 GB SSD. Large media filesystems and the replaceable downloads directory are excluded. A manual snapshot reported approximately 52 GB; historical OS and Jellyfin configuration/user-file restoration succeeded. |
@@ -171,13 +165,7 @@ Large media HDD filesystems are outside Timeshift scope, and the replaceable com
 
 ### Monitoring
 
-The known monitoring components are:
-
-- Prometheus PVE Exporter in LXC 102;
-- Prometheus and Grafana processes somewhere in the Proxmox-hosted LXC layer;
-- Prometheus Node Exporter on the Jellyfin host.
-
-The exporter, collector, and dashboard roles suggest a conventional telemetry flow. Exact scrape targets, ports, retention, dashboards, alerting, and the complete monitoring pipeline have not been documented.
+LXC 102 hosts Prometheus, Grafana Enterprise, Blackbox Exporter, and Alertmanager through Docker Compose. PVE Exporter runs under systemd in the same guest. Node Exporter runs directly on the Jellyfin host. See [Monitoring Architecture](../monitoring/architecture.md).
 
 ### Reverse proxy and public services
 
@@ -202,7 +190,6 @@ Timeshift successfully restored the operating system and important Jellyfin conf
 
 I haven't mapped the following placements or relationships, and I keep sensitive configuration private:
 
-- exact LXC placement of Prometheus, Grafana, and nested Docker;
 - detailed Proxmox guest configuration beyond the documented mappings;
 - current Minecraft and Project Zomboid installation/configuration inside powered-off VM 100;
 - Prowlarr and Bazarr container metadata;

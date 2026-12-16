@@ -1,28 +1,26 @@
 # Monitoring Overview
 
-**Baseline date:** 2026-10-01
+**Monitoring update:** 2026-12-16
 
-## Demonstrated telemetry
+I use Grafana to investigate resource usage and Prometheus to evaluate service health. A host can be reachable and have spare capacity while its application fails requests. HTTP probes test that second condition directly.
 
-Grafana dashboards demonstrate host and virtualization telemetry across the two physical systems:
+## Coverage
 
-- **Jellyfin host:** CPU and memory utilization, reachability status, and filesystem usage. The media filesystems include full or near-full volumes; this is expected for the archive and is not by itself an incident.
-- **Proxmox:** resource allocation and current/history panels for the host and guests, including guest CPU, memory, and disk usage, plus storage utilization.
+| Signal | What it tells me |
+|---|---|
+| [Proxmox dashboard](../assets/proxmox-monitoring-sanitized.png) | Host and guest resource allocation, CPU, memory, disk usage, and storage utilization over time. |
+| [Ubuntu/Jellyfin dashboard](../assets/jellyfin-monitoring-sanitized.png) | Host reachability, CPU, memory, and filesystem usage. Full archive disks can be normal; growth on the system disk has different consequences. |
+| NFS availability | Shared storage availability following the [Proxmox startup incident](../operations/incidents/2026-07-proxmox-nfs-startup-dependency.md). The specific NFS metric and notification behavior are not documented. |
+| Blackbox Exporter | HTTP health checks every 30 seconds for Jellyfin internally and over public HTTPS, and for Prometheus itself. The HTTPS probe also supplies certificate expiry data. |
 
-Sanitized examples: [Jellyfin host dashboard](../assets/jellyfin-monitoring-sanitized.png) and [Proxmox dashboard](../assets/proxmox-monitoring-sanitized.png). These screenshots demonstrate rendered dashboard telemetry, not alert delivery, sustained data retention, or monitoring availability.
+## Alerting and validation
 
-## Known components
+Prometheus evaluates [availability rules](alerting.md) for sustained probe failures, failed scrapes, and approaching certificate expiry. Alertmanager sends firing and recovery notifications to Discord.
 
-| Component | Known placement | Documented role |
-|---|---|---|
-| Prometheus PVE Exporter | Unprivileged LXC 102 | Exporter workload for Proxmox telemetry. |
-| Prometheus | Proxmox-hosted LXC layer; exact guest unknown | Metrics collection component; exact targets and configuration are not documented. |
-| Grafana | Proxmox-hosted LXC layer; exact guest unknown | Dashboarding; screenshots demonstrate host and virtualization telemetry. |
-| Prometheus Node Exporter | Jellyfin physical host | Host telemetry endpoint. |
-| Proxmox statistics and RRD services | Proxmox physical host | Platform-native statistics services. |
+In a [controlled Nginx outage](validation/2026-12-service-outage-test.md), the first failed probe appeared six seconds after the stop command. Discord received the firing notification about two minutes after the stop and the resolution about three minutes after restart. These timings describe one test, not a service objective.
 
-NFS availability is monitored through Prometheus and Grafana following a historical startup-dependency incident. The specific metric and dashboard implementation have not been recorded here.
+## Limitations and planned work
 
-## Scope
-
-The dashboards show host and Proxmox/guest resource telemetry. Alerting, retention, and monitoring recovery are outside the scope of this overview; dashboard screenshots are point-in-time examples, not a description of alerting or service-level objectives.
+- The [monitoring stack](architecture.md) shares the Proxmox host with monitored workloads. The public HTTPS check also originates inside the home network. Independent monitoring from an external VPS is planned.
+- Storage capacity alerts and dedicated availability dashboards are planned. The existing resource dashboards do not provide those alerts.
+- Grafana persistence still needs remediation. Alertmanager has persistent storage, but recovery of the full monitoring stack has not been tested as part of the outage exercise.

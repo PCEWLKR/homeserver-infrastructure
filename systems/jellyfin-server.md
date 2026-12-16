@@ -71,7 +71,7 @@ Hosting this target on the media node separates backups from the Proxmox system 
 | Jellyfin | Primary media-serving application; active systemd service |
 | NFS server and RPC components | Export media storage to Proxmox |
 | Docker Engine and containerd | Run supporting media applications |
-| Prometheus Node Exporter | Expose host telemetry; scrape relationships not documented |
+| Prometheus Node Exporter | Expose host telemetry to Prometheus in LXC 102 |
 | Tailscale | Connect the host to the overlay used by the public ingress path |
 | OpenSSH | Administrative access; publication details intentionally omitted |
 | NVIDIA persistence daemon | Maintains NVIDIA driver state |
@@ -108,11 +108,11 @@ The last point describes intended exposure, not confirmed firewall behavior. Exa
 
 ## Monitoring
 
-Prometheus Node Exporter runs directly on this host. A Grafana screenshot demonstrates host CPU, memory, and filesystem telemetry. Collector configuration, scrape interval, authentication, retention, and alert routing are not documented.
+Node Exporter runs directly on Ubuntu. Prometheus in LXC 102 collects host metrics for the [Grafana resource dashboard](../assets/jellyfin-monitoring-sanitized.png).
 
-Prometheus and Grafana processes run within the Proxmox-hosted LXC layer, but I haven't mapped their guest placement or relationship to this Node Exporter. I don't infer a complete monitoring flow.
+As of 2026-12-16, Blackbox Exporter checks Jellyfin's internal and public HTTPS health endpoints every 30 seconds. [Comparing the results](../monitoring/architecture.md) helps narrow down application and ingress failures.
 
-The external HDDs are media disks; high utilization, including full filesystems, is expected and acceptable. Capacity monitoring should distinguish this normal archive usage from unexpected growth on system or staging filesystems. No alert thresholds or capacity policy were established.
+The external HDDs are media disks; high utilization, including full filesystems, is expected and acceptable. Capacity monitoring should distinguish this normal archive usage from unexpected growth on system or staging filesystems. Storage capacity alerts are planned.
 
 ## Backup strategy
 

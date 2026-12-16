@@ -61,7 +61,7 @@ All six LXC guests were running at baseline. Their unprivileged configuration an
 
 | Guest | Workload | Baseline state | Purpose |
 |---|---|---|---|
-| 102 | Prometheus PVE Exporter | Running | Proxmox telemetry export |
+| 102 | Monitoring stack | Running | Proxmox telemetry, application probes, dashboards, and alerting |
 | 106 | qBittorrent | Running | Media download workload with Proton VPN egress |
 | 108 | Radarr | Running | Media automation |
 | 109 | Sonarr | Running | Media automation |
@@ -70,7 +70,7 @@ All six LXC guests were running at baseline. Their unprivileged configuration an
 
 Each guest had a running per-container systemd unit, an `lxc-start` process, a bridge-attached virtual Ethernet interface, and a guest LVM volume. The separate LXCs create distinct service lifecycle and container privilege boundaries; guest configuration and effective isolation are outside this document.
 
-Docker/containerd runs within the Proxmox LXC layer, but the responsible guest and nested-container purpose have not yet been mapped. Prometheus, Grafana, Nginx, Node.js, and Python also run in that layer without reliable guest attribution, so they are not assigned to specific guests here. Detailed Proxmox guest configuration is not included.
+LXC 102 runs Docker Compose for monitoring. Individual Nginx, Node.js, and Python processes remain unmapped to specific guests.
 
 ### QEMU virtual machines
 
@@ -107,13 +107,9 @@ These services establish that the host management plane is operating; they do no
 
 ## Monitoring
 
-Monitoring on or beneath this host includes:
+As of 2026-12-16, LXC 102 has 1 GB RAM and 9 GB allocated storage. It runs the [monitoring and alerting stack](../monitoring/architecture.md) alongside a native PVE Exporter service. Proxmox statistics and RRD services remain on the physical host.
 
-- the Prometheus PVE Exporter workload in LXC 102;
-- `pve_exporter`, Prometheus, and Grafana processes in the LXC process tree;
-- Proxmox statistics and RRD services on the physical host.
-
-NFS availability is monitored through Prometheus and Grafana following the historical startup-dependency incident. Grafana screenshots demonstrate host telemetry and Proxmox/guest resource dashboards. Exact scrape relationships, alert routing, retention, and dashboard ownership are not confirmed.
+Prometheus and Grafana also monitor NFS availability following the startup-dependency incident. If the Proxmox host fails, the guest cannot evaluate alerts or send notifications.
 
 ## Backup strategy
 
