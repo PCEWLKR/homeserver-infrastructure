@@ -11,10 +11,12 @@ I independently operate and maintain a two-host Linux environment delivering med
 | Infrastructure | Two physical Linux hosts: a standalone Proxmox VE server and a dedicated Ubuntu/Jellyfin server |
 | Virtualization | Six unprivileged LXC workloads and an on-demand QEMU game-server VM |
 | Networking | Private LAN, cross-host NFS storage, Tailscale overlay access, external VPS ingress, and workload-specific VPN egress |
-| Monitoring | Prometheus, Grafana, Proxmox exporter, and Node Exporter |
+| Monitoring | Host and guest telemetry, HTTP health checks, certificate expiry warnings, and Discord notifications |
 | Operations | Service troubleshooting, system recovery, backup configuration, dependency management, and technical documentation |
 
 ## Selected engineering outcomes
+
+- **Validated outage and recovery notifications without interrupting user services.** In one [controlled Nginx test](monitoring/validation/2026-12-service-outage-test.md), the first failed probe appeared after six seconds. Discord received the alert about two minutes after shutdown and the resolution about three minutes after restart.
 
 - **Recovered core services after a Linux root-filesystem failure in approximately two hours.** Restored the Ubuntu host from a Timeshift snapshot, recovered additional configuration manually, and verified application and cross-host NFS functionality. [Read the recovery incident report](operations/incidents/2026-01-jellyfin-root-filesystem-recovery.md).
 - **Resolved a Proxmox startup-blocking NFS dependency.** Diagnosed a failure after a power outage, changed host mount behavior to allow degraded startup, and validated the remediation by deliberately bringing down the NFS host. [Read the NFS incident report](operations/incidents/2026-07-proxmox-nfs-startup-dependency.md).
@@ -35,7 +37,7 @@ flowchart LR
     subgraph LAN["Private home LAN"]
         subgraph PVE["Standalone Proxmox VE host"]
             PVEHOST["Proxmox host"]
-            LXC["Five other unprivileged LXCs<br/>automation, proxy, downloads,<br/>monitoring exporter"]
+            LXC["Five other unprivileged LXCs<br/>automation, proxy, downloads,<br/>monitoring stack"]
             QBIT["qBittorrent LXC"]
             GAME["QEMU game-server VM<br/>enabled when needed"]
         end
@@ -67,12 +69,14 @@ flowchart LR
 | Linux and virtualization | Debian, Ubuntu Server, Proxmox VE, LXC, QEMU, LVM-thin; host and guest administration |
 | Networking and access | Tailscale, VPN routing, NFS, DNS, reverse proxying, and troubleshooting cross-host connectivity |
 | Applications | Jellyfin, Docker, Sonarr, Radarr, qBittorrent, SABnzbd, Seerr, Prowlarr, Bazarr, and game services |
-| Observability | Prometheus, Grafana, Prometheus PVE Exporter, Node Exporter, and operational log analysis |
+| Observability | Prometheus, Grafana, PVE Exporter, Node Exporter, Blackbox Exporter, Alertmanager, and operational log analysis |
 | Resilience | Timeshift snapshots, scheduled Proxmox backups, incident investigation, controlled recovery tests, and dependency remediation |
 
 ## Infrastructure monitoring
 
-Prometheus, Grafana, Node Exporter, and the Proxmox exporter are used to observe host availability, resource utilization, storage capacity, and virtualized workload behavior.
+I use Prometheus and Grafana to track host and guest resource usage. Blackbox Exporter checks HTTP health every 30 seconds. Comparing Jellyfin's internal and public HTTPS results helps distinguish an application outage from a problem with public access. Both checks originate inside the home network.
+
+[Alertmanager sends firing and recovery notifications to Discord](monitoring/alerting.md). The [monitoring stack](monitoring/architecture.md) runs in LXC 102, so a Proxmox outage can also interrupt detection and notification.
 
 ### Proxmox and virtualized workloads
 

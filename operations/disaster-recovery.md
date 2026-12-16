@@ -95,7 +95,7 @@ Loss of the host can therefore affect media access, NFS consumers, normal Jellyf
 
 ### Proxmox physical host
 
-The standalone Proxmox host runs all six service LXCs and the two known QEMU VMs. There is no second Proxmox node for host-level failover. A host outage affects monitoring export, download/media automation, reverse-proxy components, and VM 100 when it is in use.
+The standalone Proxmox host runs all six service LXCs and the two known QEMU VMs. There is no second Proxmox node for host-level failover. A host outage affects monitoring and alert delivery, download/media automation, reverse-proxy components, and VM 100 when it is in use.
 
 ### NFS
 
@@ -174,7 +174,7 @@ This incident validates a limited access fallback, not full public-path redundan
 | Media archive | Historical live-environment salvage and reacquisition strategy | Full inventory, integrity baseline, recovery throughput, spare-drive capacity, full-archive recovery time |
 | NFS outage | Failure sequence, `nofail` and timeout remediation, affected LXC paths, deliberate power-off validation, and current monitoring intent | Exact timeout value, complete monitoring implementation, tested behavior for every failure mode |
 | Public ingress | VPS Nginx proxies Jellyfin and Seerr directly over Tailscale; separate VPS DNAT forwards game traffic to VM 100. Restricted trusted-user Tailscale fallback was used during an outage. | Fallback procedure, peer policy, DNS behavior, and broader-user fallback |
-| Monitoring | Component presence | Alerting, outage detection, notification, dashboard, and monitoring-recovery details |
+| Monitoring | [Controlled HTTP outage and Discord notification test](../monitoring/validation/2026-12-service-outage-test.md) on 2026-12-16 | Independent external monitoring, Grafana persistence remediation, and full monitoring-stack recovery validation |
 
 ## What recovery has demonstrated
 

@@ -139,7 +139,7 @@ The remediation was tested by powering off the Jellyfin host. Proxmox and its LX
 
 The Jellyfin host had three active Docker bridges, three virtual Ethernet interfaces, and three Docker network namespaces supporting Seerr, Bazarr, and Prowlarr. Seerr's published listener was mapped directly; exact process-to-container mappings for Bazarr and Prowlarr remain unavailable. Container network names, address ranges, and detailed publication rules remain undocumented.
 
-On Proxmox, six LXC virtual Ethernet interfaces were attached to the primary bridge. Docker/containerd processes were also visible inside the LXC process tree, indicating nested container activity, but the responsible guest and network design were not confirmed.
+On Proxmox, six LXC virtual Ethernet interfaces were attached to the primary bridge. As of 2026-12-16, LXC 102 runs the [monitoring stack](../monitoring/architecture.md) with Docker Compose. Both internal and public Jellyfin probes originate inside the home network.
 
 ## Traffic and exposure summary
 
