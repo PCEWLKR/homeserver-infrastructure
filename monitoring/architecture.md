@@ -23,6 +23,7 @@ flowchart LR
         NODE["Node Exporter"]
         INT["Jellyfin internal health"]
     end
+    G -->|queries metrics| PROM
     PROM -->|scrape| EXP
     PROM -->|scrape| NODE
     PROM -->|probe requests every 30 s| BB
